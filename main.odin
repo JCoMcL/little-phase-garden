@@ -1,15 +1,35 @@
 package main
 
 import rl "vendor:raylib"
+import "core:fmt"
+import "core:math"
+
+model:rl.Model
+
+angle:f32
+v:f32
 
 draw :: proc() {
 	rl.BeginDrawing()
-	defer rl.EndDrawing()
-
-	rl.ClearBackground(rl.WHITE)
+	rl.ClearBackground(rl.GRAY)
+	cam_pos:rl.Vector3 = {math.sin(angle), 1, math.cos_f32(angle)}
+	rl.BeginMode3D(rl.Camera3D{cam_pos, {0,0,0}, {0,1,0}, 90, .PERSPECTIVE})
+	s:f32=0.5
+	rl.DrawModel(model, {0,-0.5 * s,0}, s, rl.WHITE)
+	rl.DrawCubeWires({0,0.0,0}, 1,1,1, rl.BLACK)
+	rl.DrawPlane({0,0,0}, {1,1}, rl.GREEN)
+	rl.EndMode3D()
+	rl.EndDrawing()
 }
 
 update :: proc(delta:f32) {
+	if rl.IsMouseButtonDown(.LEFT) {
+		v = -rl.GetMouseDelta().x / f32(rl.GetScreenWidth()) * 2
+	} else {
+		angle += delta * 0.1
+	}
+	angle += v
+	v *= 0.99 //oof
 }
 
 loop :: proc() -> bool {
@@ -19,6 +39,20 @@ loop :: proc() -> bool {
 }
 
 main :: proc() {
-	rl.InitWindow(32,32, "window")
+	rl.SetConfigFlags({
+		.VSYNC_HINT,
+		.WINDOW_RESIZABLE,
+	})
+	rl.InitWindow(32, 32, "window")
+	defer rl.CloseWindow()
+
+	assert(rl.FileExists("assets/girls/Iori.glb"))
+	model = rl.LoadModel("assets/girls/Iori.glb")
+	defer rl.UnloadModel(model)
+	//assert(rl.IsModelValid(model))
+
+	b := rl.GetModelBoundingBox(model)
+	fmt.println(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
+
 	for loop() {}
 }
