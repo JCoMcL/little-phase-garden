@@ -1,1 +1,10 @@
 little-phase-backyard
+/build/
+/deps/raylib/build/
+*.a
+*.so
+*.so.*
+*.dylib
+*.lib
+*.o
+*.wasm
