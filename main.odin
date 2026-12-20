@@ -1,8 +1,9 @@
 package main
 
-import rl "vendor:raylib"
+import rl "bindings/raylib"
 import "core:fmt"
 import "core:math"
+import "base:runtime"
 
 model:rl.Model
 
@@ -38,21 +39,37 @@ loop :: proc() -> bool {
 	return !rl.WindowShouldClose()
 }
 
+WEB :: ODIN_ARCH == .wasm32
+
+when WEB {
+	foreign import emscripten "env.o" // resolved by emcc
+	@(default_calling_convention="c")
+	foreign emscripten {
+		emscripten_set_main_loop :: proc(callback: proc "c" (), fps: i32, simulate_infinite_loop: i32) ---
+	}
+}
+
 main :: proc() {
 	rl.SetConfigFlags({
 		.VSYNC_HINT,
 		.WINDOW_RESIZABLE,
 	})
-	rl.InitWindow(32, 32, "window")
+	rl.InitWindow(800 if WEB else 32, 450 if WEB else 32, "window")
 	defer rl.CloseWindow()
 
-	assert(rl.FileExists("assets/girls/Iori.glb"))
-	model = rl.LoadModel("assets/girls/Iori.glb")
-	defer rl.UnloadModel(model)
-	//assert(rl.IsModelValid(model))
+	when WEB {
+		// The browser can't block in a loop; emscripten calls us once per frame.
+		// There is no filesystem, so no model is loaded.
+		emscripten_set_main_loop(proc "c" () { context = runtime.default_context(); loop() }, 0, 1)
+	} else {
+		assert(rl.FileExists("assets/girls/Iori.glb"))
+		model = rl.LoadModel("assets/girls/Iori.glb")
+		defer rl.UnloadModel(model)
+		//assert(rl.IsModelValid(model))
 
-	b := rl.GetModelBoundingBox(model)
-	fmt.println(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
+		b := rl.GetModelBoundingBox(model)
+		fmt.println(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
 
-	for loop() {}
+		for loop() {}
+	}
 }

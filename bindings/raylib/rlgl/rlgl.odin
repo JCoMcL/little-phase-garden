@@ -113,7 +113,7 @@ import rl "../."
 VERSION :: "6.0"
 
 RAYLIB_SHARED :: #config(RAYLIB_SHARED, false)
-RAYLIB_WASM_LIB :: #config(RAYLIB_WASM_LIB, "../wasm/libraylib.web.a")
+RAYLIB_WASM_LIB :: #config(RAYLIB_WASM_LIB, "env.o") // web: emcc links libraylib.a, Odin only emits an object
 
 // Note: We pull in the full raylib library. If you want a truly stand-alone rlgl, then:
 // - Compile a separate rlgl library and use that in the foreign import blocks below.
@@ -129,28 +129,12 @@ when ODIN_OS == .Windows {
 		"system:Shell32.lib",
 	}
 } else when ODIN_OS == .Linux  {
-	when ODIN_ARCH == .arm64 {
-		foreign import lib {
-			// Note(bumbread): I'm not sure why in `linux/` folder there are
-			// multiple copies of raylib.so, but since these bindings are for
-			// particular version of the library, I better specify it. Ideally,
-			// though, it's best specified in terms of major (.so.4)
-			"../linux-arm64/libraylib.so.600" when RAYLIB_SHARED else "../linux-arm64/libraylib.a",
-			"system:dl",
-			"system:pthread",
-			"system:X11",
-		}
-	} else {
-		foreign import lib {
-			// Note(bumbread): I'm not sure why in `linux/` folder there are
-			// multiple copies of raylib.so, but since these bindings are for
-			// particular version of the library, I better specify it. Ideally,
-			// though, it's best specified in terms of major (.so.4)
-			"../linux/libraylib.so.600" when RAYLIB_SHARED else "../linux/libraylib.a",
-			"system:dl",
-			"system:pthread",
-			"system:X11",
-		}
+	// Built from deps/raylib by `make` (see Makefile); static only.
+	foreign import lib {
+		"../../../build/linux/lib/libraylib.a",
+		"system:dl",
+		"system:pthread",
+		"system:X11",
 	}
 } else when ODIN_OS == .Darwin {
 	foreign import lib {
