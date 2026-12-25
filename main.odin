@@ -54,7 +54,7 @@ main :: proc() {
 		.VSYNC_HINT,
 		.WINDOW_RESIZABLE,
 	})
-	rl.InitWindow(800 if WEB else 32, 450 if WEB else 32, "window")
+	rl.InitWindow(800, 450, "Little Phase Garden")
 	defer rl.CloseWindow()
 
 	when WEB {

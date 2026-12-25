@@ -4,10 +4,11 @@ RAYLIB_SRC := $(shell find deps/raylib/src deps/raylib/CMakeLists.txt deps/rayli
 
 # Desktop (the default target)
 
-little-phase-backyard: $(ODIN_SRC) $(BINDINGS) build/linux/lib/libraylib.a
+little-phase-garden: $(ODIN_SRC) $(BINDINGS) build/linux/lib/libraylib.a
 	odin build . -out=$@
 
-# deps/raylib is a submodule (our patches live on its `lpb` branch).
+# --- Raylib ---
+
 deps/raylib/CMakeLists.txt:
 	git submodule update --init --recursive
 
@@ -18,9 +19,7 @@ build/linux/lib/libraylib.a: deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	mkdir -p $(@D)
 	cp build/linux/cmake/raylib/libraylib.a $@
 
-# Web: a single self-contained build/web/index.html.
-# emscripten comes from the deps/emsdk submodule; we call emcc by path and point it at the config
-# `emsdk activate` generates, so there is no PATH or shell setup.
+# --- Emscripten ---
 
 export EM_CONFIG := $(CURDIR)/deps/emsdk/.emscripten
 EMCC := deps/emsdk/upstream/emscripten/emcc
@@ -39,18 +38,23 @@ build/web/lib/libraylib.a: $(EM_CONFIG) deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	mkdir -p $(@D)
 	cp build/web/cmake/raylib/libraylib.a $@
 
-$(EM_CONFIG):
+deps/emsdk/emsdk:
 	git submodule update --init deps/emsdk
-	cd deps/emsdk && ./emsdk install 7.0.5 && ./emsdk activate 7.0.5
 
-# Housekeeping
+$(EM_CONFIG): deps/emsdk/emsdk
+	$< install 7.0.5
+	$< activate 7.0.5
 
-run: little-phase-backyard
+# --- etc ---
+
+run: little-phase-garden
 	./$<
 
-# clean removes the game builds (desktop and web); clean-deps also removes the built libraries.
+run-web: build/web/index.html
+	$(BROWSER) --private-window $<
+
 clean:
-	rm -f little-phase-backyard build/web/index.html build/web/game.wasm
+	rm -f little-phase-garden build/web/index.html build/web/game.wasm
 
 clean-deps:
 	rm -rf build
