@@ -1,4 +1,4 @@
-little-phase-backyard
+little-phase-garden
 /build/
 /deps/raylib/build/
 *.a
@@ -9,3 +9,4 @@ little-phase-backyard
 *.o
 *.wasm
 .ccls-cache
+AGENTS.md

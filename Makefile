@@ -1,16 +1,23 @@
-ODIN_SRC := $(wildcard *.odin)
-BINDINGS := $(shell find bindings -name '*.odin')
-RAYLIB_SRC := $(shell find deps/raylib/src deps/raylib/CMakeLists.txt deps/raylib/cmake -type f 2>/dev/null)
+TITLE = little-phase-garden
+ODIN_SRC = $(wildcard *.odin)
+BINDINGS = $(shell find bindings -name '*.odin')
+RAYLIB_SRC = $(shell find deps/raylib/src deps/raylib/CMakeLists.txt deps/raylib/cmake -type f 2>/dev/null)
 
 # Desktop (the default target)
 
-little-phase-garden: $(ODIN_SRC) $(BINDINGS) build/linux/lib/libraylib.a
+$(TITLE): $(ODIN_SRC) $(BINDINGS) build/linux/lib/libraylib.a
 	odin build . -out=$@
+
+# --- Dependencies ---
+
+.PHONY: get-deps
+get-deps:
+	git submodule update --init --recursive --depth=1
 
 # --- Raylib ---
 
-deps/raylib/CMakeLists.txt:
-	git submodule update --init --recursive
+deps/raylib/CMakeLists.txt: get-deps
+	git submodule update --init --recursive --depth=1
 
 build/linux/lib/libraylib.a: deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	cmake -S deps/raylib -B build/linux/cmake -DCMAKE_BUILD_TYPE=Release \
@@ -26,9 +33,12 @@ EMCC := deps/emsdk/upstream/emscripten/emcc
 
 web: build/web/index.html
 
-build/web/index.html: Makefile web/main.c web/shell.html $(ODIN_SRC) $(BINDINGS) build/web/lib/libraylib.a
-	odin build . -target:js_wasm32 -build-mode:obj -out:build/web/game
-	$(EMCC) web/main.c build/web/game.wasm build/web/lib/libraylib.a -o $@ --shell-file web/shell.html \
+build/web/$(TITLE).wasm: $(ODIN_SRC)
+	mkdir -p $(@D)
+	odin build . -target:js_wasm32 -build-mode:obj -out:$@
+
+build/web/index.html: build/web/$(TITLE).wasm Makefile web/main.c web/shell.html $(BINDINGS) build/web/lib/libraylib.a
+	$(EMCC) web/main.c $< build/web/lib/libraylib.a -o $@ --shell-file web/shell.html \
 		-sUSE_GLFW=3 -sALLOW_MEMORY_GROWTH -sASYNCIFY -sSINGLE_FILE
 
 build/web/lib/libraylib.a: $(EM_CONFIG) deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
@@ -38,12 +48,16 @@ build/web/lib/libraylib.a: $(EM_CONFIG) deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	mkdir -p $(@D)
 	cp build/web/cmake/raylib/libraylib.a $@
 
-deps/emsdk/emsdk:
-	git submodule update --init deps/emsdk
+deps/emsdk/emsdk: get-deps
 
 $(EM_CONFIG): deps/emsdk/emsdk
 	$< install 7.0.5
 	$< activate 7.0.5
+
+# --- tests ---
+
+enumerate-gamepads: tests/enumerate-gamepads.odin
+	odin run -file $<
 
 # --- etc ---
 
