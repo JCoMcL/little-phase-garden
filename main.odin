@@ -8,29 +8,85 @@ import "base:runtime"
 model:rl.Model
 
 angle:f32
-v:f32
+
+vec2 :: [2]f32
+
+character :: struct {
+	velocity:vec2,
+	pos:vec2,
+	rotation:f32,
+}
+iori:character
+
+cam:rl.Camera = {{0,0,0}, {0,0,0}, {0,1,0}, 90, .PERSPECTIVE}
 
 draw :: proc() {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.GRAY)
-	cam_pos:rl.Vector3 = {math.sin(angle), 1, math.cos_f32(angle)}
-	rl.BeginMode3D(rl.Camera3D{cam_pos, {0,0,0}, {0,1,0}, 90, .PERSPECTIVE})
-	s:f32=0.5
-	rl.DrawModel(model, {0,-0.5 * s,0}, s, rl.WHITE)
+	cam.position = {math.sin(angle), 1, math.cos_f32(angle)}
+	rl.BeginMode3D(cam)
+
 	rl.DrawCubeWires({0,0.0,0}, 1,1,1, rl.BLACK)
 	rl.DrawPlane({0,0,0}, {1,1}, rl.GREEN)
+	draw_character(iori, model)
+
 	rl.EndMode3D()
 	rl.EndDrawing()
 }
 
+draw_character::proc(c:character, m:rl.Model) {
+	s:f32=0.5
+	rl.DrawModelEx(m, {c.pos.x, -0.5*s, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, s, rl.WHITE)}
+
+diff :: proc(a:f32,b:f32) -> f32{
+	return abs(a-b)
+}
+blend_f32 :: proc(a:f32, b:f32, amount:f32) -> f32 {
+	if amount >= diff(a,b) do return b
+	return a + amount * math.sign(b-a)
+}
+
+blend_vec2 :: proc(a:vec2, b:vec2, amount:f32) -> vec2 {
+	return {
+		blend(a.x, b.x, amount),
+		blend(a.y, b.y, amount),
+	}
+}
+blend :: proc{blend_f32, blend_vec2}
+
+len_sqr::proc(v:vec2) -> f32 {
+	return v.x * v.x + v.y * v.y
+}
+
+blend_radians :: proc(a:f32, b:f32, amount:f32) -> f32 {
+	if diff(a,b) > diff(a,b-math.TAU) {
+		return blend_radians(a,b-math.TAU, amount)
+	}
+	return blend(a, b, amount)
+}
+
+v:f32
 update :: proc(delta:f32) {
+	inp:vec2
+	if rl.IsKeyDown(.A) do inp.x -= 1
+	if rl.IsKeyDown(.D) do inp.x += 1
+	if rl.IsKeyDown(.W) do inp.y -= 1
+	if rl.IsKeyDown(.S) do inp.y += 1
+	inp = rl.Vector2Rotate(inp, -angle)
+	iori.velocity = blend(iori.velocity, inp, 3 * delta)
+	iori.pos += iori.velocity * delta
+	if len_sqr(iori.velocity) > 0.1 * 0.1 {
+		t_rot:= math.atan2(iori.velocity.x, iori.velocity.y)
+		iori.rotation = blend_radians(iori.rotation, t_rot, 0.2)
+	}
+
 	if rl.IsMouseButtonDown(.LEFT) {
-		v = -rl.GetMouseDelta().x / f32(rl.GetScreenWidth()) * 2
+		v = rl.GetMouseDelta().x * -0.01
 	} else {
 		angle += delta * 0.1
 	}
 	angle += v
-	v *= 0.99 //oof
+	v *= 0.99 //woof
 }
 
 loop :: proc() -> bool {
