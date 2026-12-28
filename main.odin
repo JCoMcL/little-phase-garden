@@ -7,19 +7,33 @@ import "base:runtime"
 
 model:rl.Model
 
-angle:f32
 
 vec2 :: [2]f32
 
-Character :: struct {
-	velocity:vec2,
-	pos:vec2,
-	rotation:f32,
-	radius:f32,
+Camera :: struct {
+	position:vec2,
+	distance:f32,
+	rotation:f32
 }
-iori:Character
+cam:Camera = {{0,0}, 7, 0}
 
-cam:rl.Camera = {{0,0,0}, {0,0,0}, {0,1,0}, 90, .PERSPECTIVE}
+to_vec3 :: proc(v:vec2) -> [3]f32 {
+	return {v.x, 0, v.y}
+}
+rl_camera :: proc(c:Camera) -> (out:rl.Camera) {
+	out.target = {c.position.x, 0, c.position.y}
+	out.position = to_vec3(c.position) + {
+		math.sin_f32(c.rotation),
+		1.3,
+		math.cos_f32(c.rotation)
+	} * c.distance
+	out.up = {0,1,0}
+	out.fovy = 30
+	out.projection = .PERSPECTIVE
+
+	return
+}
+
 
 // --- World ---
 
@@ -27,7 +41,10 @@ Tile :: struct {
 	valid:bool
 }
 
-TileGrid::[32][32]Tile
+GRID_SIZE :: 32
+GRID_CENTER :: GRID_SIZE / 2
+
+TileGrid::[GRID_SIZE][GRID_SIZE]Tile
 
 world:TileGrid
 
@@ -50,11 +67,9 @@ create_circle ::proc(grid:^TileGrid, radius:int, center_x:int, center_y:int) {
 //		}
 //	}
 
-tile_this_frame:int
 draw_tile :: proc(x:int, y:int, tile:Tile) {
 	if tile.valid {
 		rl.DrawPlane({f32(x), 0, f32(y)}, {1,1}, rl.GREEN)
-		tile_this_frame += 1
 	}
 }
 
@@ -63,12 +78,27 @@ draw_tiles :: proc(grid:TileGrid) {
 		col:=grid[ty]
 		for tx:=0; tx<len(col); tx+=1 {
 			tile:=col[tx]
-			draw_tile(tx-16, ty-16, tile)
+			draw_tile(tx-GRID_CENTER, ty-GRID_CENTER, tile)
 		}
 	}
 }
 
-// --- Draw ---
+get_tile :: proc(grid:TileGrid, pos:vec2) -> Tile {
+	tx := int(math.floor(pos.x + 0.5)) + GRID_CENTER
+	ty := int(math.floor(pos.y + 0.5)) + GRID_CENTER
+	if tx < 0 || tx >= len(grid) || ty < 0 || ty >= len(grid[0]) do return {}
+	return grid[ty][tx]
+}
+
+// --- Character ---
+
+Character :: struct {
+	velocity:vec2,
+	pos:vec2,
+	rotation:f32,
+	radius:f32,
+}
+iori:Character
 
 draw_character::proc(c:Character, m:rl.Model) {
 	s:f32=0.5
@@ -112,39 +142,35 @@ update :: proc(delta:f32) {
 	if rl.IsKeyDown(.D) do inp.x += 1
 	if rl.IsKeyDown(.W) do inp.y -= 1
 	if rl.IsKeyDown(.S) do inp.y += 1
-	inp = rl.Vector2Rotate(inp, -angle)
-	iori.velocity = blend(iori.velocity, inp, 3 * delta)
+	inp = rl.Vector2Rotate(inp, -cam.rotation)
+	iori.velocity = blend(iori.velocity, rl.Vector2Normalize(inp) * 2, 9 * delta)
 
+	prev_pos:=iori.pos
 	iori.pos += iori.velocity * delta
+	if !get_tile(world, iori.pos).valid do iori.pos = prev_pos
+
 	if len_sqr(iori.velocity) > 0.1 * 0.1 {
 		t_rot:= math.atan2(iori.velocity.x, iori.velocity.y)
 		iori.rotation = blend_radians(iori.rotation, t_rot, 0.2)
 	}
-	if iori.pos.x > 0.5-iori.radius do iori.pos.x = 0.5-iori.radius
-	if iori.pos.x < -.5+iori.radius do iori.pos.x = -.5+iori.radius
-	if iori.pos.y > 0.5-iori.radius do iori.pos.y = 0.5-iori.radius
-	if iori.pos.y < -.5+iori.radius do iori.pos.y = -.5+iori.radius
+
+	cam.position = iori.pos
 
 	if rl.IsMouseButtonDown(.LEFT) {
 		v = rl.GetMouseDelta().x * -0.01
-	} else {
-		angle += delta * 0.1
 	}
-	angle += v
-	v *= 0.99 //woof
+	cam.rotation += v
+	v *= math.pow(f32(0.1), delta) //woof
 }
 
 draw :: proc() {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.GRAY)
-	cam.position = {math.sin(angle), 1, math.cos_f32(angle)}
-	rl.BeginMode3D(cam)
+	rl.BeginMode3D(rl_camera(cam))
 
 	rl.DrawCubeWires({0,0.0,0}, 1,1,1, rl.BLACK)
 	draw_tiles(world)
 	draw_character(iori, model)
-	fmt.println(tile_this_frame)
-	tile_this_frame = 0
 
 	rl.EndMode3D()
 	rl.EndDrawing()

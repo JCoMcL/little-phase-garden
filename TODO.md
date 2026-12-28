@@ -16,8 +16,9 @@
 ## Phase 1: "game" (Due 30th Dec]
 - [x] controllable character
 - [ ] second character with key ability
+- [x] appropriate camera
 - [ ] a map
-- [ ] collision
+- [x] collision
 - [ ] world objects
 - [ ] adversity
 - [ ] sakana
@@ -25,6 +26,7 @@
 "now all that's left is to make it fun"
 
 ## Phase 2: "vision" (Due 2nd January)
+- [ ] music
 - [ ] pick up and carry something
 - [ ] improved player model
 - [ ] basic animation
@@ -33,7 +35,7 @@
 "inspired by Catnip Hollow" (+rizz)
 
 ## Phase 3: "the calm before the swarm" (Due 6th January)
-- [ ] music
+- [ ] music switching
 - [ ] the world
 - [ ] an enemy
 - [ ] the UI
