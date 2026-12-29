@@ -12,7 +12,7 @@ Camera :: struct {
 	distance:f32,
 	rotation:f32
 }
-cam:Camera = {{0,0}, 7, 0}
+cam:Camera
 
 to_vec3 :: proc(v:vec2) -> [3]f32 {
 	return {v.x, 0, v.y}
@@ -154,27 +154,63 @@ blend_radians :: proc(a:f32, b:f32, amount:f32) -> f32 {
 	return blend(a, a + d, amount)
 }
 
-// --- Main ---
+// --- Input ---
+
+get_axis :: proc(negative:bool, positive:bool) -> (out:f32) {
+	if negative do out -= 1.0
+	if positive do out += 1.0
+	return
+}
+
+clamp_normal :: proc(v:vec2) -> vec2 {
+	if len_sqr(v) > 1 do return rl.Vector2Normalize(v)
+	return v
+}
+
+get_every_connected_gampad :: proc () -> [dynamic]i32 {
+	out:[dynamic]i32 //TODO is dynamic the right choice for this?
+	for i:i32; rl.IsGamepadAvailable(i); i+=1 {
+		append(&out, i)
+	}
+	return out
+}
 
 Input::struct{
 	move:vec2,
 	// advanced controls
-	zoom:f32,
+	zoomout:f32,
 	orbit:f32,
 }
-input:Input
 
-v:f32
+inp:Input = {zoomout = 3}
+gather_input ::proc(delta:f32) {
+	inp.move = 0
+	inp.move.x += get_axis(rl.IsKeyDown(.A), rl.IsKeyDown(.D))
+	inp.move.y += get_axis(rl.IsKeyDown(.W), rl.IsKeyDown(.S))
+	for i in get_every_connected_gampad() {
+		inp.move.x += rl.GetGamepadAxisMovement(i, .LEFT_X)
+		inp.move.y += rl.GetGamepadAxisMovement(i, .LEFT_Y)
+	}
+
+	inp.move = clamp_normal(inp.move)
+
+	if rl.IsMouseButtonDown(.LEFT) {
+		inp.orbit = rl.GetMouseDelta().x * -0.01
+	} else {
+		inp.orbit *= math.pow_f32(0.01, delta)
+	}
+
+	inp.zoomout -= rl.GetMouseWheelMove() * 0.2
+	inp.zoomout = math.clamp(inp.zoomout, 0, 10)
+}
+
+// --- Main ---
+
 update :: proc(delta:f32) {
-	inp:vec2
-	if rl.IsKeyDown(.A) do inp.x -= 1
-	if rl.IsKeyDown(.D) do inp.x += 1
-	if rl.IsKeyDown(.W) do inp.y -= 1
-	if rl.IsKeyDown(.S) do inp.y += 1
+	gather_input(delta)
+	// Update
 
-	f
-	inp = rl.Vector2Rotate(inp, -cam.rotation)
-	iori.velocity = blend(iori.velocity, rl.Vector2Normalize(inp) * 2, 9 * delta)
+	iori.velocity = blend(iori.velocity, rl.Vector2Rotate(inp.move, -cam.rotation) * 2, 9 * delta)
 
 	prev_pos:=iori.pos
 	iori.pos += iori.velocity * delta
@@ -187,12 +223,8 @@ update :: proc(delta:f32) {
 
 	cam.position = iori.pos
 
-	if rl.IsMouseButtonDown(.LEFT) {
-		v = rl.GetMouseDelta().x * -0.01
-	}
-	cam.distance -= rl.GetMouseWheelMove()
-	cam.rotation += v
-	v *= math.pow(f32(0.1), delta) //woof
+	cam.distance = 1 + squared(inp.zoomout)
+	cam.rotation += inp.orbit
 }
 
 draw :: proc() {
