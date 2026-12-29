@@ -167,14 +167,6 @@ clamp_normal :: proc(v:vec2) -> vec2 {
 	return v
 }
 
-get_every_connected_gampad :: proc () -> [dynamic]i32 {
-	out:[dynamic]i32 //TODO is dynamic the right choice for this?
-	for i:i32; rl.IsGamepadAvailable(i); i+=1 {
-		append(&out, i)
-	}
-	return out
-}
-
 Input::struct{
 	move:vec2,
 	// advanced controls
@@ -182,32 +174,68 @@ Input::struct{
 	orbit:f32,
 }
 
-inp:Input = {zoomout = 3}
-gather_input ::proc(delta:f32) {
-	inp.move = 0
-	inp.move.x += get_axis(rl.IsKeyDown(.A), rl.IsKeyDown(.D))
-	inp.move.y += get_axis(rl.IsKeyDown(.W), rl.IsKeyDown(.S))
-	for i in get_every_connected_gampad() {
+InputDevice::enum {
+	KEYBOARD,
+	MOUSE,
+	GP0,
+	GP1,
+	GP2,
+	GP3,
+}
+
+gamepad_index :: proc(d: InputDevice) -> i32 {
+	#partial switch d {
+		case .GP0: return 0
+		case .GP1: return 1
+		case .GP2: return 2
+		case .GP3: return 3
+	}
+	return -1
+}
+
+inp:Input = {zoomout = 2.5}
+gather_input ::proc(inp:^Input, dev:InputDevice, delta:f32) {
+	// Move
+	if dev == .KEYBOARD {
+		inp.move.x += get_axis(rl.IsKeyDown(.A), rl.IsKeyDown(.D))
+		inp.move.y += get_axis(rl.IsKeyDown(.W), rl.IsKeyDown(.S))
+	}
+
+	i:=gamepad_index(dev)
+	if i != -1 {
 		inp.move.x += rl.GetGamepadAxisMovement(i, .LEFT_X)
 		inp.move.y += rl.GetGamepadAxisMovement(i, .LEFT_Y)
 	}
 
 	inp.move = clamp_normal(inp.move)
 
-	if rl.IsMouseButtonDown(.LEFT) {
-		inp.orbit = rl.GetMouseDelta().x * -0.01
-	} else {
-		inp.orbit *= math.pow_f32(0.01, delta)
+	// Camera
+	if dev == .MOUSE {
+		if rl.IsMouseButtonDown(.LEFT) {
+			inp.orbit = rl.GetMouseDelta().x * -0.002
+		} else {
+		}
+		inp.zoomout -= rl.GetMouseWheelMove() * 0.2
+		inp.zoomout = math.clamp(inp.zoomout, 0, 10)
 	}
+}
 
-	inp.zoomout -= rl.GetMouseWheelMove() * 0.2
-	inp.zoomout = math.clamp(inp.zoomout, 0, 10)
+// reset the inputs which need to be reset each frame
+cleanup_input :: proc(inp:^Input, delta:f32) {
+	inp.move = 0
+	inp.orbit *= math.pow_f32(0.01, delta)
 }
 
 // --- Main ---
 
 update :: proc(delta:f32) {
-	gather_input(delta)
+	gather_input(&inp, .KEYBOARD, delta)
+	gather_input(&inp, .MOUSE, delta)
+	gather_input(&inp, .GP0, delta)
+	gather_input(&inp, .GP1, delta)
+	gather_input(&inp, .GP2, delta)
+	gather_input(&inp, .GP3, delta)
+	defer cleanup_input(&inp, delta)
 	// Update
 
 	iori.velocity = blend(iori.velocity, rl.Vector2Rotate(inp.move, -cam.rotation) * 2, 9 * delta)
@@ -223,7 +251,7 @@ update :: proc(delta:f32) {
 
 	cam.position = iori.pos
 
-	cam.distance = 1 + squared(inp.zoomout)
+	cam.distance = 2 + squared(inp.zoomout)
 	cam.rotation += inp.orbit
 }
 
