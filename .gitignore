@@ -10,3 +10,4 @@ little-phase-garden
 *.wasm
 .ccls-cache
 AGENTS.md
+*.blend1

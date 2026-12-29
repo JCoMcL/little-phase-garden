@@ -21,7 +21,7 @@
 - [x] collision
 - [ ] world objects
 - [ ] adversity
-- [ ] sakana
+- [x] sakana
 - [ ] "You win"
 "now all that's left is to make it fun"
 
@@ -36,6 +36,7 @@
 
 ## Phase 3: "the calm before the swarm" (Due 6th January)
 - [ ] music switching
+- [ ] musical stings
 - [ ] the world
 - [ ] an enemy
 - [ ] the UI

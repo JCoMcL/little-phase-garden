@@ -5,9 +5,6 @@ import "core:fmt"
 import "core:math"
 import "base:runtime"
 
-model:rl.Model
-
-
 vec2 :: [2]f32
 
 Camera :: struct {
@@ -109,12 +106,24 @@ Character :: struct {
 	pos:vec2,
 	rotation:f32,
 	radius:f32,
+	model:rl.Model,
+	bounds:rl.BoundingBox,
 }
 iori:Character
 
-draw_character::proc(c:Character, m:rl.Model) {
+load_character_model :: proc(c:^Character, model_path:cstring) {
+	assert(rl.FileExists(model_path))
+	c.model = rl.LoadModel(model_path)
+	//assert(rl.IsModelValid(model))
+	c.bounds = rl.GetModelBoundingBox(c.model)
+}
+
+draw_character::proc(c:Character) {
 	s:f32=0.5
-	rl.DrawModelEx(m, {c.pos.x, -0.5*s, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, s, rl.WHITE)}
+	rl.DrawModelEx(c.model, {c.pos.x, - c.bounds.min.y * s, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, s, rl.WHITE)
+	//rl.DrawModelEx(c.model, {c.pos.x, 0.1, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, {s,0,s} , rl.BLACK)
+}
+
 
 // --- Maffs ---
 
@@ -145,7 +154,15 @@ blend_radians :: proc(a:f32, b:f32, amount:f32) -> f32 {
 	return blend(a, a + d, amount)
 }
 
-// --- Loops ---
+// --- Main ---
+
+Input::struct{
+	move:vec2,
+	// advanced controls
+	zoom:f32,
+	orbit:f32,
+}
+input:Input
 
 v:f32
 update :: proc(delta:f32) {
@@ -154,6 +171,8 @@ update :: proc(delta:f32) {
 	if rl.IsKeyDown(.D) do inp.x += 1
 	if rl.IsKeyDown(.W) do inp.y -= 1
 	if rl.IsKeyDown(.S) do inp.y += 1
+
+	f
 	inp = rl.Vector2Rotate(inp, -cam.rotation)
 	iori.velocity = blend(iori.velocity, rl.Vector2Normalize(inp) * 2, 9 * delta)
 
@@ -181,9 +200,9 @@ draw :: proc() {
 	rl.ClearBackground(rl.GRAY)
 	rl.BeginMode3D(rl_camera(cam))
 
-	rl.DrawCubeWires({0,0.0,0}, 1,1,1, rl.BLACK)
 	draw_tiles(world)
-	draw_character(iori, model)
+	draw_character(iori)
+	draw_character(sakana)
 
 	rl.EndMode3D()
 	rl.EndDrawing()
@@ -205,6 +224,8 @@ when WEB {
 	}
 }
 
+sakana:Character
+
 main :: proc() {
 	rl.SetConfigFlags({
 		.VSYNC_HINT,
@@ -219,19 +240,14 @@ main :: proc() {
 	iori.radius = 0.1
 	iori.pos = {4,4}
 
+	sakana.pos = {6,11}
+
+	load_character_model(&iori, "assets/girls/Iori.glb")
+	load_character_model(&sakana, "assets/sakana.glb")
+
 	when WEB {
-		// The browser can't block in a loop; emscripten calls us once per frame.
-		// There is no filesystem, so no model is loaded.
 		emscripten_set_main_loop(proc "c" () { context = runtime.default_context(); loop() }, 0, 1)
 	} else {
-		assert(rl.FileExists("assets/girls/Iori.glb"))
-		model = rl.LoadModel("assets/girls/Iori.glb")
-		defer rl.UnloadModel(model)
-		//assert(rl.IsModelValid(model))
-
-		b := rl.GetModelBoundingBox(model)
-		fmt.println(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
-
 		for loop() {}
 	}
 }
