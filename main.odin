@@ -150,9 +150,8 @@ Character :: struct {
 }
 iori:Character
 
-load_character_model :: proc(c:^Character, model_path:cstring) {
-	assert(rl.FileExists(model_path))
-	c.model = rl.LoadModel(model_path)
+load_character_model :: proc(c:^Character, $path:string, loc := #caller_location) {
+	c.model = load_model(path, loc)
 	//assert(rl.IsModelValid(model))
 	c.bounds = rl.GetModelBoundingBox(c.model)
 }
@@ -333,6 +332,7 @@ tuft:rl.Model
 stone:rl.Model
 
 main :: proc() {
+	when WEB do context = web_context()
 	rl.SetConfigFlags({
 		.VSYNC_HINT,
 		.WINDOW_RESIZABLE,
@@ -351,12 +351,12 @@ main :: proc() {
 	load_character_model(&iori, "assets/girls/Iori.glb")
 	load_character_model(&sakana, "assets/sakana.glb")
 
-	tuft = rl.LoadModel("assets/tuft_1.glb")
-	stone = rl.LoadModel("assets/stone.glb")
+	tuft = load_model("assets/tuft_1.glb")
+	stone = load_model("assets/stone.glb")
 	append(&world_objects, WorldObject{pos = {3,3}, model = stone, radius = 0.45})
 
 	when WEB {
-		emscripten_set_main_loop(proc "c" () { context = runtime.default_context(); loop() }, 0, 1)
+		emscripten_set_main_loop(proc "c" () { context = web_context(); loop() }, 0, 1)
 	} else {
 		for loop() {}
 	}

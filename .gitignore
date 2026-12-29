@@ -11,3 +11,4 @@ little-phase-garden
 .ccls-cache
 AGENTS.md
 *.blend1
+/HEAD.patch

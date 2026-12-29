@@ -9,6 +9,10 @@ A game written in Odin using raylib (`import rl "bindings/raylib"`).
 - `odin check .` type-checks without building. Run it after every change. Also run `odin check . -target:js_wasm32` when touching code the web build compiles.
 - `make clean` removes the game builds (desktop and web). `make clean-deps` removes the built libraries too. `make clean-all` does both.
 
+## Git
+
+- Commit directly onto the current branch unless told otherwise.
+
 ## Dependencies (`deps/`, git submodules)
 
 Everything we build comes from source into `build/<target>/lib/`; no prebuilt binaries are tracked (`*.a`, `build/` are gitignored).

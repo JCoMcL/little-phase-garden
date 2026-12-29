@@ -1,16 +1,16 @@
 TITLE = little-phase-garden
 ODIN_SRC = $(wildcard *.odin)
 BINDINGS = $(shell find bindings -name '*.odin')
+ASSETS = $(shell find assets -name '*.glb') # embedded by #load
 RAYLIB_SRC = $(shell find deps/raylib/src deps/raylib/CMakeLists.txt deps/raylib/cmake -type f 2>/dev/null)
 
 # Desktop (the default target)
 
-$(TITLE): $(ODIN_SRC) $(BINDINGS) build/linux/lib/libraylib.a
+$(TITLE): $(ODIN_SRC) $(BINDINGS) $(ASSETS) build/linux/lib/libraylib.a
 	odin build . -out=$@
 
 # --- Dependencies ---
 
-.PHONY: get-deps
 get-deps:
 	git submodule update --init --recursive --depth=1
 
@@ -33,7 +33,7 @@ EMCC := deps/emsdk/upstream/emscripten/emcc
 
 web: build/web/index.html
 
-build/web/$(TITLE).wasm: $(ODIN_SRC)
+build/web/$(TITLE).wasm: $(ODIN_SRC) $(ASSETS)
 	mkdir -p $(@D)
 	odin build . -target:js_wasm32 -build-mode:obj -out:$@
 
@@ -60,6 +60,12 @@ enumerate-gamepads: tests/enumerate-gamepads.odin
 	odin run -file $<
 
 # --- etc ---
+
+# Everything committed since origin/master, to be applied with `git apply HEAD.patch`
+# Git LFS files and submodules are only included as pointers, not their contents.
+.PHONY: HEAD.patch
+HEAD.patch:
+	git diff-tree -p --binary --merge-base origin/master HEAD > $@
 
 run: little-phase-garden
 	./$<
