@@ -59,6 +59,7 @@
 - [ ] learnable skills
 - [ ] socialising
 - [ ] background simulation
+- [ ] multiplayer
 
 # Important questions
 ## What is the game about?

@@ -31,7 +31,6 @@ rl_camera :: proc(c:Camera) -> (out:rl.Camera) {
 	return
 }
 
-
 // --- World ---
 
 Tile :: struct {
@@ -78,7 +77,7 @@ create_rectangle ::proc(grid:^TileGrid, x:int, y:int, w:int, h:int) {
 
 draw_tile :: proc(x:int, y:int, tile:Tile) {
 	if tile.valid {
-		rl.DrawPlane({f32(x), 0, f32(y)}, {1,1}, rl.GREEN)
+		rl.DrawPlane({f32(x), 0, f32(y)}, {1,1}, {0x52, 0x38, 0x29, 0xff})
 	}
 }
 
@@ -263,6 +262,8 @@ draw :: proc() {
 	draw_tiles(world)
 	draw_character(iori)
 	draw_character(sakana)
+	rl.DrawModel(tuft, {4,0,6}, 1, rl.WHITE)
+	rl.DrawModel(stone, {3,0,3}, 1, rl.WHITE)
 
 	rl.EndMode3D()
 	rl.EndDrawing()
@@ -285,6 +286,8 @@ when WEB {
 }
 
 sakana:Character
+tuft:rl.Model
+stone:rl.Model
 
 main :: proc() {
 	rl.SetConfigFlags({
@@ -304,6 +307,9 @@ main :: proc() {
 
 	load_character_model(&iori, "assets/girls/Iori.glb")
 	load_character_model(&sakana, "assets/sakana.glb")
+
+	tuft = rl.LoadModel("assets/tuft_1.glb")
+	stone = rl.LoadModel("assets/stone.glb")
 
 	when WEB {
 		emscripten_set_main_loop(proc "c" () { context = runtime.default_context(); loop() }, 0, 1)
