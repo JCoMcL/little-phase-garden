@@ -33,8 +33,22 @@ rl_camera :: proc(c:Camera) -> (out:rl.Camera) {
 
 // --- World ---
 
+TileType :: enum {
+	VOID, // zero value, so it's also what's off the grid
+	GROUND,
+	TUFT,
+}
+
 Tile :: struct {
-	valid:bool
+	type:TileType,
+}
+
+is_solid :: proc(grid:^TileGrid, pos:vec2) -> bool {
+	switch get_tile(grid^, pos).type {
+		case .VOID, .TUFT: return true
+		case .GROUND: return false
+	}
+	return true
 }
 
 GRID_SIZE :: 32
@@ -48,7 +62,7 @@ create_circle ::proc(grid:^TileGrid, radius:int, center_x:int, center_y:int) {
 		col:=&grid[tx]
 		for ty:=0; ty<len(col); ty+=1 {
 			tile:=&col[ty]
-			tile.valid |= squared(ty - center_y) + squared(tx - center_x) <= squared(radius)
+			if squared(ty - center_y) + squared(tx - center_x) <= squared(radius) do tile.type = .GROUND
 		}
 	}
 }
@@ -60,7 +74,7 @@ create_rectangle ::proc(grid:^TileGrid, x:int, y:int, w:int, h:int) {
 		col:=&grid[tx]
 		for ty:=0; ty<len(col); ty+=1 {
 			tile:=&col[ty]
-			tile.valid |= tx >= x && tx < x + w && ty >= y && ty < y + h
+			if tx >= x && tx < x + w && ty >= y && ty < y + h do tile.type = .GROUND
 		}
 	}
 }
@@ -76,9 +90,10 @@ create_rectangle ::proc(grid:^TileGrid, x:int, y:int, w:int, h:int) {
 
 
 draw_tile :: proc(x:int, y:int, tile:Tile) {
-	if tile.valid {
-		rl.DrawPlane({f32(x), 0, f32(y)}, {1,1}, {0x52, 0x38, 0x29, 0xff})
-	}
+	if tile.type == .VOID do return
+	pos := to_vec3({f32(x), f32(y)})
+	rl.DrawPlane(pos, {1,1}, {0x52, 0x38, 0x29, 0xff})
+	if tile.type == .TUFT do rl.DrawModel(tuft, pos, 1, rl.WHITE)
 }
 
 draw_tiles :: proc(grid:TileGrid) {
@@ -96,6 +111,31 @@ get_tile :: proc(grid:TileGrid, pos:vec2) -> Tile {
 	ty := int(math.floor(pos.y + 0.5))
 	if tx < 0 || tx >= len(grid) || ty < 0 || ty >= len(grid[0]) do return {}
 	return grid[tx][ty]
+}
+
+// --- World objects ---
+
+MAX_WORLD_OBJECTS :: 256
+
+WorldObject :: struct {
+	pos:vec2,
+	model:rl.Model,
+	radius:f32,
+}
+world_objects:[dynamic; MAX_WORLD_OBJECTS]WorldObject
+
+collide_object :: proc(c:Circle, obj:WorldObject) -> Contact {
+	return collide(c, Circle{obj.pos, obj.radius})
+}
+
+collide_world :: proc(c:Circle) -> (out:Contact) {
+	out = collide_tiles(c, &world)
+	for obj in world_objects do out = deepest(out, collide_object(c, obj))
+	return
+}
+
+draw_objects :: proc() {
+	for obj in world_objects do rl.DrawModel(obj.model, to_vec3(obj.pos), 1, rl.WHITE)
 }
 
 // --- Character ---
@@ -117,6 +157,14 @@ load_character_model :: proc(c:^Character, model_path:cstring) {
 	c.bounds = rl.GetModelBoundingBox(c.model)
 }
 
+character_circle :: proc(c:Character) -> Circle {
+	return {c.pos, c.radius}
+}
+
+move_character :: proc(c:^Character, delta:f32) {
+	c.pos, c.velocity = move_and_slide(character_circle(c^), c.velocity, delta, collide_world)
+}
+
 draw_character::proc(c:Character) {
 	s:f32=0.5
 	rl.DrawModelEx(c.model, {c.pos.x, - c.bounds.min.y * s, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, s, rl.WHITE)
@@ -136,11 +184,9 @@ blend_f32 :: proc(a:f32, b:f32, amount:f32) -> f32 {
 	return a + amount * math.sign(b-a)
 }
 
+// not per-axis, because that fights against sliding along curves
 blend_vec2 :: proc(a:vec2, b:vec2, amount:f32) -> vec2 {
-	return {
-		blend(a.x, b.x, amount),
-		blend(a.y, b.y, amount),
-	}
+	return rl.Vector2MoveTowards(a, b, amount)
 }
 blend :: proc{blend_f32, blend_vec2}
 
@@ -239,9 +285,7 @@ update :: proc(delta:f32) {
 
 	iori.velocity = blend(iori.velocity, rl.Vector2Rotate(inp.move, -cam.rotation) * 2, 9 * delta)
 
-	prev_pos:=iori.pos
-	iori.pos += iori.velocity * delta
-	if !get_tile(world, iori.pos).valid do iori.pos = prev_pos
+	move_character(&iori, delta)
 
 	if len_sqr(iori.velocity) > 0.1 * 0.1 {
 		t_rot:= math.atan2(iori.velocity.x, iori.velocity.y)
@@ -262,8 +306,7 @@ draw :: proc() {
 	draw_tiles(world)
 	draw_character(iori)
 	draw_character(sakana)
-	rl.DrawModel(tuft, {4,0,6}, 1, rl.WHITE)
-	rl.DrawModel(stone, {3,0,3}, 1, rl.WHITE)
+	draw_objects()
 
 	rl.EndMode3D()
 	rl.EndDrawing()
@@ -298,9 +341,9 @@ main :: proc() {
 	defer rl.CloseWindow()
 
 	create_rectangle(&world, 0, 0, 8, 6)
-	world[4][6].valid = true
+	world[4][6].type = .TUFT
 	create_rectangle(&world, 1, 7, 6, 7)
-	iori.radius = 0.1
+	iori.radius = 0.2
 	iori.pos = {4,4}
 
 	sakana.pos = {6,11}
@@ -310,6 +353,7 @@ main :: proc() {
 
 	tuft = rl.LoadModel("assets/tuft_1.glb")
 	stone = rl.LoadModel("assets/stone.glb")
+	append(&world_objects, WorldObject{pos = {3,3}, model = stone, radius = 0.45})
 
 	when WEB {
 		emscripten_set_main_loop(proc "c" () { context = runtime.default_context(); loop() }, 0, 1)
