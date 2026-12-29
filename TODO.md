@@ -17,7 +17,7 @@
 - [x] controllable character
 - [ ] second character with key ability
 - [x] appropriate camera
-- [ ] a map
+- [x] a map
 - [x] collision
 - [ ] world objects
 - [ ] adversity

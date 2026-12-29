@@ -42,30 +42,42 @@ Tile :: struct {
 }
 
 GRID_SIZE :: 32
-GRID_CENTER :: GRID_SIZE / 2
 
 TileGrid::[GRID_SIZE][GRID_SIZE]Tile
 
 world:TileGrid
 
 create_circle ::proc(grid:^TileGrid, radius:int, center_x:int, center_y:int) {
-	for ty:=0; ty<len(grid); ty+=1 {
-		col:=&grid[ty]
-		for tx:=0; tx<len(col); tx+=1 {
-			tile:=&col[tx]
+	for tx:=0; tx<len(grid); tx+=1 {
+		col:=&grid[tx]
+		for ty:=0; ty<len(col); ty+=1 {
+			tile:=&col[ty]
 			tile.valid |= squared(ty - center_y) + squared(tx - center_x) <= squared(radius)
 		}
 	}
 }
 
+
+
+create_rectangle ::proc(grid:^TileGrid, x:int, y:int, w:int, h:int) {
+	for tx:=0; tx<len(grid); tx+=1 {
+		col:=&grid[tx]
+		for ty:=0; ty<len(col); ty+=1 {
+			tile:=&col[ty]
+			tile.valid |= tx >= x && tx < x + w && ty >= y && ty < y + h
+		}
+	}
+}
+
 // I should make some kind of macro out of this:
-//	for ty:=0; ty<len(grid); ty+=1 {
-//		col:=grid[ty]
-//		for tx:=0; tx<len(col); tx+=1 {
-//			tile:=col[tx]
+//	for tx:=0; tx<len(grid); tx+=1 {
+//		col:=grid[tx]
+//		for ty:=0; ty<len(col); ty+=1 {
+//			tile:=col[ty]
 //
 //		}
 //	}
+
 
 draw_tile :: proc(x:int, y:int, tile:Tile) {
 	if tile.valid {
@@ -74,20 +86,20 @@ draw_tile :: proc(x:int, y:int, tile:Tile) {
 }
 
 draw_tiles :: proc(grid:TileGrid) {
-	for ty:=0; ty<len(grid); ty+=1 {
-		col:=grid[ty]
-		for tx:=0; tx<len(col); tx+=1 {
-			tile:=col[tx]
-			draw_tile(tx-GRID_CENTER, ty-GRID_CENTER, tile)
+	for tx:=0; tx<len(grid); tx+=1 {
+		col:=grid[tx]
+		for ty:=0; ty<len(col); ty+=1 {
+			tile:=col[ty]
+			draw_tile(tx, ty, tile)
 		}
 	}
 }
 
 get_tile :: proc(grid:TileGrid, pos:vec2) -> Tile {
-	tx := int(math.floor(pos.x + 0.5)) + GRID_CENTER
-	ty := int(math.floor(pos.y + 0.5)) + GRID_CENTER
+	tx := int(math.floor(pos.x + 0.5))
+	ty := int(math.floor(pos.y + 0.5))
 	if tx < 0 || tx >= len(grid) || ty < 0 || ty >= len(grid[0]) do return {}
-	return grid[ty][tx]
+	return grid[tx][ty]
 }
 
 // --- Character ---
@@ -159,6 +171,7 @@ update :: proc(delta:f32) {
 	if rl.IsMouseButtonDown(.LEFT) {
 		v = rl.GetMouseDelta().x * -0.01
 	}
+	cam.distance -= rl.GetMouseWheelMove()
 	cam.rotation += v
 	v *= math.pow(f32(0.1), delta) //woof
 }
@@ -200,8 +213,11 @@ main :: proc() {
 	rl.InitWindow(800, 450, "Little Phase Garden")
 	defer rl.CloseWindow()
 
-	create_circle(&world, 5, 16, 16)
+	create_rectangle(&world, 0, 0, 8, 6)
+	world[4][6].valid = true
+	create_rectangle(&world, 1, 7, 6, 7)
 	iori.radius = 0.1
+	iori.pos = {4,4}
 
 	when WEB {
 		// The browser can't block in a loop; emscripten calls us once per frame.
