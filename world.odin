@@ -125,6 +125,30 @@ get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [SemiCardinals]Tile {
 	}
 }
 
+cardinal_offset :: proc(d:Cardinals) -> (v:vec2) {
+	switch d {
+		case .N: v= {0,-1}
+		case .E: v= {1,0}
+		case .S: v= {0,1}
+		case .W: v= {-1,0}
+	}
+	return
+}
+semicardinal_offset :: proc(d:SemiCardinals) -> (v:vec2) {
+	switch d {
+		case .N: v= {0,-1}
+		case .NE:v= {1,-1}
+		case .E: v= {1,0}
+		case .SE:v= {1,1}
+		case .S: v= {0,1}
+		case .SW:v= {-1,1}
+		case .W: v= {-1,0}
+		case .NW:v= {-1,-1}
+	}
+	return
+}
+offset :: proc{cardinal_offset, semicardinal_offset}
+
 // --- Main ---
 
 draw_tiles :: proc(grid:TileGrid) {

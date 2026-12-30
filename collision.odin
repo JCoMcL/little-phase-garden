@@ -32,18 +32,17 @@ deepest :: proc(a:Contact, b:Contact) -> Contact {
 // Tile centers are on whole numbers. Anything off the grid is solid.
 // Only checks the surrounding 3x3, so the radius can't be more than 1.
 collide_tiles :: proc(c:Circle, grid:^TileGrid) -> (out:Contact) {
-	tile := linalg.floor(c.pos + 0.5) // the one containing the center
-	if is_solid(grid, tile) do return escape_tile(c, grid, tile)
+	tile_pos := linalg.floor(c.pos + 0.5) // the one containing the center
+	if is_solid(grid, tile_pos) do return escape_tile(c, grid, tile_pos)
 
-	for x in -1..=1 {
-		for y in -1..=1 {
-			side := vec2{f32(x), f32(y)}
-			if !is_solid(grid, tile + side) do continue
-			closest := linalg.clamp(c.pos, tile + side - 0.5, tile + side + 0.5)
-			hit := collide(c, Circle{closest, 0})
-			if closest == c.pos do hit.normal = -linalg.normalize(side) // exactly on the edge
-			out = deepest(out, hit)
-		}
+	x, y := int(tile_pos.x), int(tile_pos.y)
+	for tile, dir in get_surrounding(grid^, x, y) {
+		if !is_solid(tile) do continue
+		side := offset(dir)
+		closest := linalg.clamp(c.pos, tile_pos + side - 0.5, tile_pos + side + 0.5)
+		hit := collide(c, Circle{closest, 0})
+		if closest == c.pos do hit.normal = -linalg.normalize(side) // exactly on the edge
+		out = deepest(out, hit)
 	}
 	return
 }
@@ -51,8 +50,9 @@ collide_tiles :: proc(c:Circle, grid:^TileGrid) -> (out:Contact) {
 // Inside of a solid tile, so leave by the nearest side which is open
 escape_tile :: proc(c:Circle, grid:^TileGrid, tile:vec2) -> Contact {
 	out := Contact{depth = math.INF_F32}
-	for side in ([?]vec2{{1,0}, {-1,0}, {0,1}, {0,-1}}) {
-		if is_solid(grid, tile + side) do continue
+	for t, dir in get_adjacent(grid^, int(tile.x), int(tile.y)) {
+		if is_solid(t) do continue
+		side := offset(dir)
 		depth := c.radius + 0.5 - linalg.dot(c.pos - tile, side)
 		if depth < out.depth do out = {side, depth}
 	}
