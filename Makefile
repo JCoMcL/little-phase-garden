@@ -4,20 +4,23 @@ BINDINGS = $(shell find bindings -name '*.odin')
 ASSETS = $(shell find assets -name '*.glb') # embedded by #load
 RAYLIB_SRC = $(shell find deps/raylib/src deps/raylib/CMakeLists.txt deps/raylib/cmake -type f 2>/dev/null)
 
-# Desktop (the default target)
+default: AGENTS.md $(TITLE) index.html clean
 
 $(TITLE): $(ODIN_SRC) $(BINDINGS) $(ASSETS) build/linux/lib/libraylib.a
 	odin build . -out=$@
 
 # --- Dependencies ---
 
+get_deps_cmd = git submodule update --init --recursive --depth=1
+
+.PHONY: get-deps
 get-deps:
-	git submodule update --init --recursive --depth=1
+	$(get_deps_cmd)
 
 # --- Raylib ---
 
-deps/raylib/CMakeLists.txt: get-deps
-	git submodule update --init --recursive --depth=1
+deps/raylib/CMakeLists.txt:
+	$(get_deps_cmd) deps/raylib/
 
 build/linux/lib/libraylib.a: deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	cmake -S deps/raylib -B build/linux/cmake -DCMAKE_BUILD_TYPE=Release \
@@ -37,7 +40,7 @@ build/web/$(TITLE).wasm: $(ODIN_SRC) $(ASSETS)
 	mkdir -p $(@D)
 	odin build . -target:js_wasm32 -build-mode:obj -out:$@
 
-build/web/index.html: build/web/$(TITLE).wasm Makefile web/main.c web/shell.html $(BINDINGS) build/web/lib/libraylib.a
+index.html: build/web/$(TITLE).wasm Makefile web/main.c web/shell.html $(BINDINGS) build/web/lib/libraylib.a
 	$(EMCC) web/main.c $< build/web/lib/libraylib.a -o $@ --shell-file web/shell.html \
 		-sUSE_GLFW=3 -sALLOW_MEMORY_GROWTH -sASYNCIFY -sSINGLE_FILE
 
@@ -48,7 +51,8 @@ build/web/lib/libraylib.a: $(EM_CONFIG) deps/raylib/CMakeLists.txt $(RAYLIB_SRC)
 	mkdir -p $(@D)
 	cp build/web/cmake/raylib/libraylib.a $@
 
-deps/emsdk/emsdk: get-deps
+deps/emsdk/emsdk:
+	$(get_deps_cmd) deps/emsdk/
 
 $(EM_CONFIG): deps/emsdk/emsdk
 	$< install 7.0.5
@@ -70,11 +74,11 @@ HEAD.patch:
 run: little-phase-garden
 	./$<
 
-run-web: build/web/index.html
+run-web: index.html
 	$(BROWSER) --private-window $<
 
 clean:
-	rm -f little-phase-garden build/web/index.html build/web/game.wasm
+	rm -f little-phase-garden index.html build/web/game.wasm
 
 clean-deps:
 	rm -rf build

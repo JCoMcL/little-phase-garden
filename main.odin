@@ -1,11 +1,9 @@
-package main
+package game
 
 import rl "bindings/raylib"
 import "core:fmt"
 import "core:math"
 import "base:runtime"
-
-vec2 :: [2]f32
 
 Camera :: struct {
 	position:vec2,
@@ -14,9 +12,6 @@ Camera :: struct {
 }
 cam:Camera
 
-to_vec3 :: proc(v:vec2) -> [3]f32 {
-	return {v.x, 0, v.y}
-}
 rl_camera :: proc(c:Camera) -> (out:rl.Camera) {
 	out.target = {c.position.x, 0, c.position.y}
 	out.position = to_vec3(c.position) + {
@@ -88,107 +83,9 @@ draw_character::proc(c:Character) {
 	//rl.DrawModelEx(c.model, {c.pos.x, 0.1, c.pos.y}, {0,1,0}, c.rotation * math.DEG_PER_RAD + 90, {s,0,s} , rl.BLACK)
 }
 
-
-// --- Maffs ---
-
-squared :: proc(i:$t) -> t { return i*i }
-
-diff :: proc(a:$t,b:t) -> t{
-	return abs(a-b)
-}
-blend_f32 :: proc(a:f32, b:f32, amount:f32) -> f32 {
-	if amount >= diff(a,b) do return b
-	return a + amount * math.sign(b-a)
-}
-
-// not per-axis, because that fights against sliding along curves
-blend_vec2 :: proc(a:vec2, b:vec2, amount:f32) -> vec2 {
-	return rl.Vector2MoveTowards(a, b, amount)
-}
-blend :: proc{blend_f32, blend_vec2}
-
-len_sqr::proc(v:vec2) -> f32 {
-	return v.x * v.x + v.y * v.y
-}
-
-blend_radians :: proc(a:f32, b:f32, amount:f32) -> f32 {
-	d := rl.Wrap(b - a, -math.PI, math.PI)
-	return blend(a, a + d, amount)
-}
-
-// --- Input ---
-
-get_axis :: proc(negative:bool, positive:bool) -> (out:f32) {
-	if negative do out -= 1.0
-	if positive do out += 1.0
-	return
-}
-
-clamp_normal :: proc(v:vec2) -> vec2 {
-	if len_sqr(v) > 1 do return rl.Vector2Normalize(v)
-	return v
-}
-
-Input::struct{
-	move:vec2,
-	// advanced controls
-	zoomout:f32,
-	orbit:f32,
-}
-
-InputDevice::enum {
-	KEYBOARD,
-	MOUSE,
-	GP0,
-	GP1,
-	GP2,
-	GP3,
-}
-
-gamepad_index :: proc(d: InputDevice) -> i32 {
-	#partial switch d {
-		case .GP0: return 0
-		case .GP1: return 1
-		case .GP2: return 2
-		case .GP3: return 3
-	}
-	return -1
-}
+// --- Main ---
 
 inp:Input = {zoomout = 2.5}
-gather_input ::proc(inp:^Input, dev:InputDevice, delta:f32) {
-	// Move
-	if dev == .KEYBOARD {
-		inp.move.x += get_axis(rl.IsKeyDown(.A), rl.IsKeyDown(.D))
-		inp.move.y += get_axis(rl.IsKeyDown(.W), rl.IsKeyDown(.S))
-	}
-
-	i:=gamepad_index(dev)
-	if i != -1 {
-		inp.move.x += rl.GetGamepadAxisMovement(i, .LEFT_X)
-		inp.move.y += rl.GetGamepadAxisMovement(i, .LEFT_Y)
-	}
-
-	inp.move = clamp_normal(inp.move)
-
-	// Camera
-	if dev == .MOUSE {
-		if rl.IsMouseButtonDown(.LEFT) {
-			inp.orbit = rl.GetMouseDelta().x * -0.002
-		} else {
-		}
-		inp.zoomout -= rl.GetMouseWheelMove() * 0.2
-		inp.zoomout = math.clamp(inp.zoomout, 0, 10)
-	}
-}
-
-// reset the inputs which need to be reset each frame
-cleanup_input :: proc(inp:^Input, delta:f32) {
-	inp.move = 0
-	inp.orbit *= math.pow_f32(0.01, delta)
-}
-
-// --- Main ---
 
 update :: proc(delta:f32) {
 	gather_input(&inp, .KEYBOARD, delta)
@@ -204,8 +101,9 @@ update :: proc(delta:f32) {
 
 	move_character(&iori, delta)
 
-	if len_sqr(iori.velocity) > 0.1 * 0.1 {
-		t_rot:= math.atan2(iori.velocity.x, iori.velocity.y)
+	facing_vec := iori.velocity + inp.move
+	if len_sqr(facing_vec) > 0.1 {
+		t_rot:= vec_angle(facing_vec)
 		iori.rotation = blend_radians(iori.rotation, t_rot, 0.2)
 	}
 

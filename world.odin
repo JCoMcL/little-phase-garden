@@ -1,4 +1,4 @@
-package main
+package game
 
 import rl "bindings/raylib"
 import "core:math"
@@ -98,9 +98,9 @@ get_tile :: proc(grid:TileGrid, pos:vec2) -> Tile {
 	return try_index(grid, x, y)
 }
 
-Cardinals::enum{ N,E,S,W }
+import "src/direction"
 
-get_adjacent :: proc(grid:TileGrid, x:int, y:int) -> [Cardinals]Tile {
+get_adjacent :: proc(grid:TileGrid, x:int, y:int) -> [direction.Cardinals]Tile {
 	return {
 		.N = try_index(grid, x,y-1),
 		.E = try_index(grid, x+1,y),
@@ -109,9 +109,7 @@ get_adjacent :: proc(grid:TileGrid, x:int, y:int) -> [Cardinals]Tile {
 	}
 }
 
-SemiCardinals::enum{ N, NE, E, SE, S, SW, W, NW }
-
-get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [SemiCardinals]Tile {
+get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [direction.SemiCardinals]Tile {
 	adj := get_adjacent(grid,x,y)
 	return {
 		.N = adj[.N],
@@ -124,30 +122,6 @@ get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [SemiCardinals]Tile {
 		.NW = try_index(grid, x-1,y-1),
 	}
 }
-
-cardinal_offset :: proc(d:Cardinals) -> (v:vec2) {
-	switch d {
-		case .N: v= {0,-1}
-		case .E: v= {1,0}
-		case .S: v= {0,1}
-		case .W: v= {-1,0}
-	}
-	return
-}
-semicardinal_offset :: proc(d:SemiCardinals) -> (v:vec2) {
-	switch d {
-		case .N: v= {0,-1}
-		case .NE:v= {1,-1}
-		case .E: v= {1,0}
-		case .SE:v= {1,1}
-		case .S: v= {0,1}
-		case .SW:v= {-1,1}
-		case .W: v= {-1,0}
-		case .NW:v= {-1,-1}
-	}
-	return
-}
-offset :: proc{cardinal_offset, semicardinal_offset}
 
 // --- Main ---
 

@@ -1,7 +1,8 @@
-package main
+package game
 
 import "core:math"
 import "core:math/linalg"
+import "src/direction"
 
 Circle :: struct {
 	pos:vec2,
@@ -38,7 +39,7 @@ collide_tiles :: proc(c:Circle, grid:^TileGrid) -> (out:Contact) {
 	x, y := int(tile_pos.x), int(tile_pos.y)
 	for tile, dir in get_surrounding(grid^, x, y) {
 		if !is_solid(tile) do continue
-		side := offset(dir)
+		side := direction.vector(dir)
 		closest := linalg.clamp(c.pos, tile_pos + side - 0.5, tile_pos + side + 0.5)
 		hit := collide(c, Circle{closest, 0})
 		if closest == c.pos do hit.normal = -linalg.normalize(side) // exactly on the edge
@@ -52,7 +53,7 @@ escape_tile :: proc(c:Circle, grid:^TileGrid, tile:vec2) -> Contact {
 	out := Contact{depth = math.INF_F32}
 	for t, dir in get_adjacent(grid^, int(tile.x), int(tile.y)) {
 		if is_solid(t) do continue
-		side := offset(dir)
+		side := direction.vector(dir)
 		depth := c.radius + 0.5 - linalg.dot(c.pos - tile, side)
 		if depth < out.depth do out = {side, depth}
 	}

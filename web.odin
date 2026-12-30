@@ -1,5 +1,5 @@
 #+build wasm32
-package main
+package game
 
 import "base:runtime"
 

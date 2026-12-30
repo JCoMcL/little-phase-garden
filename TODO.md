@@ -19,7 +19,7 @@
 - [x] appropriate camera
 - [x] a map
 - [x] collision
-- [ ] world objects
+- [x] world objects
 - [ ] adversity
 - [x] sakana
 - [ ] "You win"
@@ -40,6 +40,7 @@
 - [ ] the world
 - [ ] an enemy
 - [ ] the UI
+- [ ] code style docs
 - [ ] AI model?
 - [ ] AI animations?
 - [ ] AI refactor?
@@ -49,6 +50,7 @@
 ## Phase 4: "slopnado" (Due 9th January)
 
 ## Phase 5: "finale" (Due 11th January)
+- [ ] establishment of the premise
 - [ ] 4+ characters
 - [ ] distinct areas with different gameplay
 

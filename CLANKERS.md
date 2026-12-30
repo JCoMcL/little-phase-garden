@@ -53,3 +53,41 @@ Each procedure is declared on one line with a short comment describing it. Types
 
 The source is at `[odin root]/core/` (e.g. `core/fmt`, `core/strings`, `core/math/linalg`). Find things with `grep -rn "Name ::" [odin root]/core/<pkg>`.
 odin root can be found with the command `odin root` (usually /usr/lib64/odin)
+
+## Code Style
+
+### Separation
+When creating a new module (note that we use the word "module" loosely to main a connected set of features. Not to be confusd with a "package", which has a specific meaning in Odin), the first thing to consider is how much it should be separated. There are 3 tiers of separation:
+
+#### 1: `main.odin`
+This is the root of the program, it handles the initialization, the loops. Its role is mainly to call code declared in other places, rather than to provide shared library code for other modules to use.
+
+Things that may make code a good candidate for this tier include:
+- The addition is small and not relevant anywhere else.
+- It doesn't effect anything outside of `main.odin`.
+- It's just a couple of lines, calling code from elsewhere, such as the `init` `update` or `draw` procedures from other modules.
+- It's high-level, simple code which doesn't contain much complexity
+
+#### 2: `package game`
+Code outside of `main.odin` belonging to the `game` is drectly relevant in some way to many aspects to how the game works, while not being super relevant outside of the game. It may also use constructs from other
+
+Things that make code a good candidate for this tier include:
+- It provides useful abstractions, but still encodes a lot of information about how the game works.
+- Large parts of it could be made `@(private="file)`.
+- It uses other game-specific constructs from `package game` such as `Tile` or `Character`.
+
+##### Examples include:
+input.odin:
+This provides a lot of useful abstractions for dealing with input, but unavoidably encodes a lot of specifics about how the game works and will continue to change as the game evolves. The `Input` struct, is likely to be used in many places because almost any part of the game may have cause to respond to input.
+
+#### 3: `src/`
+Packages in `src/<package>` are the gold standard of separation, however opportunities to move code into its own package without incurring costs my seldom appear. Modules in this tier may continue to be used for many games or other projects down the line.
+
+Things that may make code a good canditate for this tier include:
+- It doesn't depend on `game`.
+- It provides broadly useful, or self-contained functionality which is not directly relevant to the game.
+- It will not need to change in response to the game: A game designer or playtester make take issue with how this code is used, but would never call the code itself incorrect.
+- It contains a lot of inner complexity about a specific topic which it abstracts away.
+- It won't be used everywhere in the game, only in specific parts that deal with the package's specfic domain.
+
+Data flow will generally go from the higher tiers of separation to the lower ones and rarely the other way. Higher tiers of separation are more desireable, but of course this has to be measured against the potential cost to complexity, duplication, and ergonomics. It is worth careful consideration for how to get more separation without paying these costs, even if it means reorganizing other parts of the code outside of the task at hand.
