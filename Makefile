@@ -71,6 +71,9 @@ enumerate-gamepads: tests/enumerate-gamepads.odin
 HEAD.patch:
 	git diff-tree -p --binary --merge-base origin/master HEAD > $@
 
+AGENTS.md: CLANKERS.md
+	ln -sfr $< $@
+
 run: little-phase-garden
 	./$<
 
