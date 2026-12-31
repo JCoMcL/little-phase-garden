@@ -15,14 +15,14 @@
 # The Plan
 ## Phase 1: "game" (Due 30th Dec]
 - [x] controllable character
-- [ ] second character with key ability
+- [x] second character with key ability
 - [x] appropriate camera
 - [x] a map
 - [x] collision
 - [x] world objects
-- [ ] adversity
+- [x] adversity
 - [x] sakana
-- [ ] "You win"
+- [x] "You win"
 "now all that's left is to make it fun"
 
 ## Phase 2: "vision" (Due 2nd January)

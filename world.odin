@@ -41,7 +41,7 @@ is_tile_solid :: proc(t:Tile) -> bool {
 }
 is_tile_at_pos_solid :: proc(grid:^TileGrid, pos:vec2) -> bool {
 	grid:=grid
-	return is_tile_solid(get_tile(grid^, pos))
+	return is_tile_solid(get_tile(grid, pos))
 }
 is_solid :: proc{is_tile_solid, is_tile_at_pos_solid}
 
@@ -87,20 +87,40 @@ create_rectangle ::proc(grid:^TileGrid, x:int, y:int, w:int, h:int) {
 //		}
 //	}
 
-try_index :: proc(grid:TileGrid, x:int, y:int) -> Tile {
-	if x < 0 || y < 0 || x >= len(grid) || x >= len(grid[x]) do return {}
+void_tile:Tile
+
+index_valid :: proc(grid:^TileGrid, x:int, y:int) -> bool {
+	return x < 0 || y < 0 || x >= len(grid) || y >= len(grid[x])
+}
+
+try_index_ref :: proc(grid:^TileGrid, x:int, y:int) -> ^Tile {
+	if index_valid(grid,x,y) do return &void_tile
+	return &grid[x][y]
+}
+
+try_index :: proc(grid:^TileGrid, x:int, y:int) -> Tile {
+	if index_valid(grid,x,y) do return {}
 	return grid[x][y]
 }
 
-get_tile :: proc(grid:TileGrid, pos:vec2) -> Tile {
-	x := int(math.floor(pos.x + 0.5))
-	y := int(math.floor(pos.y + 0.5))
+pos_to_index :: proc(v:vec2) -> (x:int, y:int) {
+	x = int(math.floor(v.x + 0.5))
+	y = int(math.floor(v.y + 0.5))
+	return
+}
+
+get_tile :: proc(grid:^TileGrid, pos:vec2) -> Tile {
+	x,y := pos_to_index(pos)
 	return try_index(grid, x, y)
+}
+get_tile_ref :: proc(grid:^TileGrid, pos:vec2) -> ^Tile {
+	x,y := pos_to_index(pos)
+	return try_index_ref(grid, x, y)
 }
 
 import "src/direction"
 
-get_adjacent :: proc(grid:TileGrid, x:int, y:int) -> [direction.Cardinals]Tile {
+get_adjacent :: proc(grid:^TileGrid, x:int, y:int) -> [direction.Cardinals]Tile {
 	return {
 		.N = try_index(grid, x,y-1),
 		.E = try_index(grid, x+1,y),
@@ -109,7 +129,7 @@ get_adjacent :: proc(grid:TileGrid, x:int, y:int) -> [direction.Cardinals]Tile {
 	}
 }
 
-get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [direction.SemiCardinals]Tile {
+get_surrounding :: proc(grid:^TileGrid, x:int, y:int) -> [direction.SemiCardinals]Tile {
 	adj := get_adjacent(grid,x,y)
 	return {
 		.N = adj[.N],
@@ -125,7 +145,7 @@ get_surrounding :: proc(grid:TileGrid, x:int, y:int) -> [direction.SemiCardinals
 
 // --- Main ---
 
-draw_tiles :: proc(grid:TileGrid) {
+draw_tiles :: proc(grid:^TileGrid) {
 	for x:=0; x<len(grid); x+=1 {
 		col:=grid[x]
 		for y:=0; y<len(col); y+=1 {

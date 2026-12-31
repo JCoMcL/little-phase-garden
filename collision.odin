@@ -25,6 +25,9 @@ collide :: proc(a:Circle, b:Circle) -> Contact {
 	if dist == 0 do return {{1,0}, depth} // concentric, so any direction will do
 	return {offset / dist, depth}
 }
+collides :: proc(a:Circle, b:Circle) -> bool {
+	return len_sqr(a.pos - b.pos) < squared(a.radius + b.radius)
+}
 
 deepest :: proc(a:Contact, b:Contact) -> Contact {
 	return b if b.depth > a.depth else a
@@ -37,7 +40,7 @@ collide_tiles :: proc(c:Circle, grid:^TileGrid) -> (out:Contact) {
 	if is_solid(grid, tile_pos) do return escape_tile(c, grid, tile_pos)
 
 	x, y := int(tile_pos.x), int(tile_pos.y)
-	for tile, dir in get_surrounding(grid^, x, y) {
+	for tile, dir in get_surrounding(grid, x, y) {
 		if !is_solid(tile) do continue
 		side := direction.vector(dir)
 		closest := linalg.clamp(c.pos, tile_pos + side - 0.5, tile_pos + side + 0.5)
@@ -51,7 +54,7 @@ collide_tiles :: proc(c:Circle, grid:^TileGrid) -> (out:Contact) {
 // Inside of a solid tile, so leave by the nearest side which is open
 escape_tile :: proc(c:Circle, grid:^TileGrid, tile:vec2) -> Contact {
 	out := Contact{depth = math.INF_F32}
-	for t, dir in get_adjacent(grid^, int(tile.x), int(tile.y)) {
+	for t, dir in get_adjacent(grid, int(tile.x), int(tile.y)) {
 		if is_solid(t) do continue
 		side := direction.vector(dir)
 		depth := c.radius + 0.5 - linalg.dot(c.pos - tile, side)

@@ -62,6 +62,7 @@ Character :: struct {
 	bounds:rl.BoundingBox,
 }
 iori:Character
+nasa:Character
 
 load_character_model :: proc(c:^Character, $path:string, loc := #caller_location) {
 	c.model = load_model(path, loc)
@@ -86,6 +87,9 @@ draw_character::proc(c:Character) {
 // --- Main ---
 
 inp:Input = {zoomout = 2.5}
+player:=&iori
+
+winner:bool
 
 update :: proc(delta:f32) {
 	gather_input(&inp, .KEYBOARD, delta)
@@ -97,20 +101,50 @@ update :: proc(delta:f32) {
 	defer cleanup_input(&inp, delta)
 	// Update
 
-	iori.velocity = blend(iori.velocity, rl.Vector2Rotate(inp.move, -cam.rotation) * 2, 9 * delta)
+	player.velocity = blend(player.velocity, rl.Vector2Rotate(inp.move, -cam.rotation) * 2, 9 * delta)
 
-	move_character(&iori, delta)
+	move_character(player, delta)
 
-	facing_vec := iori.velocity + inp.move
+	facing_vec := player.velocity + inp.move
 	if len_sqr(facing_vec) > 0.1 {
 		t_rot:= vec_angle(facing_vec)
-		iori.rotation = blend_radians(iori.rotation, t_rot, 0.2)
+		player.rotation = blend_radians(player.rotation, t_rot, 0.2)
 	}
 
-	cam.position = iori.pos
+	if collides(character_circle(player^), character_circle(sakana)) do winner = true
+
+	cam.position = player.pos
 
 	cam.distance = 2 + squared(inp.zoomout)
 	cam.rotation += inp.orbit
+
+	// check interaction
+	if inp.interact {
+		fmt.println("interact")
+		circle := Circle{
+			player.pos + inp.move*player.radius,
+			player.radius * 1.2
+		}
+		if player == &nasa {
+			col := collide_tiles(circle, &world)
+			if col.depth > 0 {
+				c_pos := circle.pos + col.normal * -(col.depth + circle.radius)
+				t := get_tile_ref(&world, c_pos)
+				if t.type == .TUFT do t.type = .GROUND
+				return
+			}
+		}
+		others := [2]^Character{&iori, &nasa}
+		for c in others {
+			if player == c do continue
+			if collides(circle, character_circle(c^)) {
+				player = c
+				return
+			}
+		}
+
+	}
+
 }
 
 draw :: proc() {
@@ -118,12 +152,15 @@ draw :: proc() {
 	rl.ClearBackground(rl.GRAY)
 	rl.BeginMode3D(rl_camera(cam))
 
-	draw_tiles(world)
+	draw_tiles(&world)
 	draw_character(iori)
 	draw_character(sakana)
+	draw_character(nasa)
 	draw_objects()
 
+
 	rl.EndMode3D()
+	if winner do rl.DrawText("Your'e Winner", 20, 20, 80, rl.WHITE)
 	rl.EndDrawing()
 }
 
@@ -159,12 +196,18 @@ main :: proc() {
 	create_rectangle(&world, 0, 0, 8, 6)
 	world[4][6].type = .TUFT
 	create_rectangle(&world, 1, 7, 6, 7)
+
+	// TODO default radius
 	iori.radius = 0.2
+	nasa.radius = 0.2
+	sakana.radius = 0.2
+
 	iori.pos = {4,4}
 
 	sakana.pos = {6,11}
 
 	load_character_model(&iori, "assets/girls/Iori.glb")
+	load_character_model(&nasa, "assets/girls/Nasa.glb")
 	load_character_model(&sakana, "assets/sakana.glb")
 
 	tuft = load_model("assets/tuft_1.glb")

@@ -1,4 +1,5 @@
 little-phase-garden
+index.html
 /build/
 /deps/raylib/build/
 *.a

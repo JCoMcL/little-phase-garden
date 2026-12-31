@@ -16,6 +16,7 @@ clamp_normal :: proc(v:vec2) -> vec2 {
 
 Input::struct{
 	move:vec2,
+	interact:bool,
 	// advanced controls
 	zoomout:f32,
 	orbit:f32,
@@ -41,19 +42,27 @@ gamepad_index :: proc(d: InputDevice) -> i32 {
 }
 
 gather_input ::proc(inp:^Input, dev:InputDevice, delta:f32) {
+	gp:=gamepad_index(dev)
+
 	// Move
 	if dev == .KEYBOARD {
 		inp.move.x += get_axis(rl.IsKeyDown(.A), rl.IsKeyDown(.D))
 		inp.move.y += get_axis(rl.IsKeyDown(.W), rl.IsKeyDown(.S))
 	}
-
-	i:=gamepad_index(dev)
-	if i != -1 {
-		inp.move.x += rl.GetGamepadAxisMovement(i, .LEFT_X)
-		inp.move.y += rl.GetGamepadAxisMovement(i, .LEFT_Y)
+	else if gp != -1 {
+		inp.move.x += rl.GetGamepadAxisMovement(gp, .LEFT_X)
+		inp.move.y += rl.GetGamepadAxisMovement(gp, .LEFT_Y)
 	}
 
 	inp.move = clamp_normal(inp.move)
+
+	// Interact
+	if dev == .KEYBOARD {
+		inp.interact |= rl.IsKeyPressed(.SPACE)
+	}
+	else if gp != -1 {
+		inp.interact |= rl.IsGamepadButtonPressed(gp, .RIGHT_FACE_DOWN)
+	}
 
 	// Camera
 	if dev == .MOUSE {
@@ -70,4 +79,5 @@ gather_input ::proc(inp:^Input, dev:InputDevice, delta:f32) {
 cleanup_input :: proc(inp:^Input, delta:f32) {
 	inp.move = 0
 	inp.orbit *= math.pow_f32(0.01, delta)
+	inp.interact = false
 }
